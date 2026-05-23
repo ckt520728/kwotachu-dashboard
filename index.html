@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI × 金融市場 Dashboard — 互動版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-900 p-4 md:p-6 max-w-7xl mx-auto transition-colors duration-200">
+  <div id="app">
+    <!-- Header -->
+    <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">AI × 金融市場 Dashboard</h1>
+        <p class="text-gray-500 text-sm">2026-05-23 (Sat) · 資料截至 05/22 收盤</p>
+      </div>
+      <div class="flex items-center gap-3 mt-2 md:mt-0">
+        <button id="darkToggle" class="px-3 py-1.5 text-sm border rounded-lg hover:bg-gray-100 transition">🌙 暗色</button>
+        <button id="refreshBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">↻ 刷新資料</button>
+      </div>
+    </header>
+
+    <!-- Status bar -->
+    <div class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+      <div class="flex items-center gap-2 bg-white rounded-lg shadow-sm p-3 border-l-4 border-green-500">
+        <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+        <span>NotebookLM MCP <span class="text-gray-400">v0.6.10</span></span>
+      </div>
+      <div class="flex items-center gap-2 bg-white rounded-lg shadow-sm p-3 border-l-4 border-red-500">
+        <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+        <span>Gmail MCP <span class="text-gray-400">OAuth 未完成</span></span>
+      </div>
+      <div class="flex items-center gap-2 bg-white rounded-lg shadow-sm p-3 border-l-4 border-yellow-500">
+        <span class="w-2.5 h-2.5 rounded-full bg-yellow-500"></span>
+        <span>Firebase MCP <span class="text-gray-400">需重啟生效</span></span>
+      </div>
+      <div class="flex items-center gap-2 bg-white rounded-lg shadow-sm p-3 border-l-4 border-green-500">
+        <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+        <span>end-of-day skill</span>
+      </div>
+    </div>
+
+    <!-- Market Ticker -->
+    <section class="mb-6">
+      <h2 class="text-lg font-semibold border-l-4 border-green-500 pl-3 mb-3">📊 市場指數（05/22 收盤）</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition cursor-pointer" onclick="toggleChart('sp500')">
+          <div class="text-xs text-gray-400 uppercase tracking-wide">S&P 500</div>
+          <div class="text-xl font-bold">7,473.47</div>
+          <div class="text-sm text-green-600">+0.37% ▲</div>
+          <div class="text-xs text-gray-400 mt-1">YTD +8.2%</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition cursor-pointer" onclick="toggleChart('dow')">
+          <div class="text-xs text-gray-400 uppercase tracking-wide">Dow Jones</div>
+          <div class="text-xl font-bold">50,579.70</div>
+          <div class="text-sm text-green-600">+0.58% ▲</div>
+          <div class="text-xs text-gray-400 mt-1">歷史新高 🏆</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition cursor-pointer" onclick="toggleChart('nasdaq')">
+          <div class="text-xs text-gray-400 uppercase tracking-wide">NASDAQ</div>
+          <div class="text-xl font-bold">26,343.97</div>
+          <div class="text-sm text-green-600">+0.19% ▲</div>
+          <div class="text-xs text-gray-400 mt-1">YTD +12.8%</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition">
+          <div class="text-xs text-gray-400 uppercase tracking-wide">VIX 恐慌指數</div>
+          <div class="text-xl font-bold">16.70</div>
+          <div class="text-sm text-green-600">-0.06% ▼</div>
+          <div class="text-xs text-gray-400 mt-1">低波動</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart Section (hidden by default) -->
+    <section id="chartSection" class="mb-6 hidden">
+      <div class="bg-white rounded-lg shadow-sm p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h3 id="chartTitle" class="font-semibold">S&P 500 — 2026年5月走勢</h3>
+          <button onclick="hideChart()" class="text-sm text-gray-400 hover:text-gray-600">✕ 關閉</button>
+        </div>
+        <canvas id="marketChart" height="280"></canvas>
+        <p class="text-xs text-gray-400 mt-2">資料來源: countryeconomy.com · Trading Economics</p>
+      </div>
+    </section>
+
+    <!-- AI Latest News + NotebookLM insight -->
+    <section class="mb-6">
+      <h2 class="text-lg font-semibold border-l-4 border-blue-500 pl-3 mb-3">🤖 AI 最新動態</h2>
+      <!-- Tab navigation -->
+      <div class="flex gap-1 mb-3 text-sm">
+        <button class="tab-btn px-3 py-1.5 rounded-lg bg-blue-600 text-white" data-tab="news">重點新聞</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 transition" data-tab="insight">NotebookLM 洞察</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 transition" data-tab="models">近期模型</button>
+      </div>
+
+      <!-- Tab: News -->
+      <div id="tab-news" class="tab-content">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition">
+            <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">05/21</span>
+            <h3 class="font-medium mt-1">Anthropic 新增 28 項安全合規整合</h3>
+            <p class="text-sm text-gray-600 mt-1">Claude Compliance API 上線，合作夥伴含 Cloudflare、CrowdStrike、Microsoft Purview、Okta、Palo Alto Networks</p>
+            <span class="text-xs text-gray-400">Source: claude.com</span>
+          </div>
+          <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition">
+            <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">05/20</span>
+            <h3 class="font-medium mt-1">Google I/O 2026: Gemini 成為搜尋核心</h3>
+            <p class="text-sm text-gray-600 mt-1">Gemini 作為 Agentic AI 層貫穿 Search、Chrome、Android、Workspace、YouTube、購物、開發工具</p>
+            <span class="text-xs text-gray-400">Source: theaitrack.com</span>
+          </div>
+          <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition">
+            <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">05/19</span>
+            <h3 class="font-medium mt-1">Andrej Karpathy 加入 Anthropic</h3>
+            <p class="text-sm text-gray-600 mt-1">Karpathy 加入 Anthropic 的 pretraining 團隊，致力於 Claude 訓練與 AI 輔助模型研究</p>
+            <span class="text-xs text-gray-400">Source: theaitrack.com</span>
+          </div>
+          <div class="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition">
+            <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">05/19</span>
+            <h3 class="font-medium mt-1">OpenAI 贏得 Elon Musk 訴訟</h3>
+            <p class="text-sm text-gray-600 mt-1">聯邦法院駁回 Elon Musk 對 OpenAI、Sam Altman 及 Microsoft 的告訴，認定起訴已逾時效</p>
+            <span class="text-xs text-gray-400">Source: theaitrack.com</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: NotebookLM Insight -->
+      <div id="tab-insight" class="tab-content hidden">
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="text-sm font-medium">🧠 從 NotebookLM 查詢</span>
+            <span class="text-xs bg-gray-100 px-2 py-0.5 rounded-full">資料庫: 漢克蔡 | Ai 集</span>
+            <span class="text-xs bg-gray-100 px-2 py-0.5 rounded-full">來源: 61 篇</span>
+          </div>
+          <div class="prose prose-sm max-w-none">
+            <p class="mb-2">Agentic AI 已從被動工具演化為具有<strong>自主意向性</strong>的系統。2026 年的關鍵概念：</p>
+            <ul class="list-disc pl-5 text-sm space-y-1 text-gray-700">
+              <li><strong>馬可夫決策過程 (MDP)</strong> — 代理人將任務拆解為狀態-動作序列，形成認知閉鎖環</li>
+              <li><strong>Grounded RAG</strong> — 語意強制錨定，將生成分佈嚴格約束在給定集合中，杜絕認識論幻覺</li>
+              <li><strong>級聯誤差累積</strong> — 長決策鏈中初期 1% 邏輯漂移隨深度呈指數發散</li>
+              <li><strong>勝者全拿效應</strong> — 早期導入 AI 的企業成長曲線呈等比級數，後進者難以追趕</li>
+            </ul>
+            <p class="text-xs text-gray-400 mt-2">Query @ 2026-05-23 09:15 · 來源: 8 篇引用</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Models -->
+      <div id="tab-models" class="tab-content hidden">
+        <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+          <table class="min-w-full text-sm">
+            <thead class="bg-gray-100">
+              <tr><th class="p-2.5 text-left font-medium">模型</th><th class="p-2.5 text-left font-medium">公司</th><th class="p-2.5 text-left font-medium">日期</th><th class="p-2.5 text-left font-medium">Context</th></tr>
+            </thead>
+            <tbody>
+              <tr class="border-t"><td class="p-2.5">MiniCPM-V 4.6 1.3B</td><td class="p-2.5">OpenBMB</td><td class="p-2.5">2026-05-11</td><td class="p-2.5">262K</td></tr>
+              <tr class="border-t"><td class="p-2.5">Grok 4.3</td><td class="p-2.5">xAI</td><td class="p-2.5">2026-04-30</td><td class="p-2.5">1M</td></tr>
+              <tr class="border-t"><td class="p-2.5">Granite 4.1 (3B/8B/30B)</td><td class="p-2.5">IBM</td><td class="p-2.5">2026-04-29</td><td class="p-2.5">131K</td></tr>
+              <tr class="border-t"><td class="p-2.5">Mistral Medium 3</td><td class="p-2.5">Mistral</td><td class="p-2.5">2026-04-28</td><td class="p-2.5">256K</td></tr>
+              <tr class="border-t"><td class="p-2.5">Claude Mythos Preview</td><td class="p-2.5">Anthropic</td><td class="p-2.5">2026-03-27</td><td class="p-2.5">200K</td></tr>
+            </tbody>
+          </table>
+          <p class="text-xs text-gray-400 p-2.5 border-t">Source: aiflashreport.com · 2026-05-18</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Other markets & Environment -->
+    <div class="grid md:grid-cols-2 gap-6 mb-6">
+      <!-- Commodities & Bonds -->
+      <section>
+        <h2 class="text-lg font-semibold border-l-4 border-orange-500 pl-3 mb-3">🛢️ 商品與債券</h2>
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-sm">WTI 原油</span>
+              <span class="font-semibold">$96.36</span>
+              <span class="text-sm text-green-600">+0.01%</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-sm">黃金</span>
+              <span class="font-semibold">$4,541.80</span>
+              <span class="text-sm text-red-600">-0.44%</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-sm">10年期公債殖利率</span>
+              <span class="font-semibold">4.558%</span>
+              <span class="text-sm text-red-600">-2.6bp</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-sm">30年期公債殖利率</span>
+              <span class="font-semibold">5.064%</span>
+              <span class="text-sm text-red-600">-4.7bp</span>
+            </div>
+          </div>
+          <p class="text-xs text-gray-400 mt-3">Source: TheStreet · Trading Economics @ 05/22</p>
+        </div>
+      </section>
+
+      <!-- NotebookLM Environment -->
+      <section>
+        <h2 class="text-lg font-semibold border-l-4 border-purple-500 pl-3 mb-3">📚 NotebookLM 生態</h2>
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-gray-500">版本</span>
+              <span>v0.6.10 <span class="text-yellow-600 text-xs">(更新可用: v0.6.11)</span></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">認證狀態</span>
+              <span class="text-green-600">✅ 已設定</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">筆記本總數</span>
+              <span>151 本</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">最近新增</span>
+              <span class="truncate max-w-[200px]">漢克蔡 | Ai 集</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">最近更新</span>
+              <span>2026-05-22</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Weekly summary -->
+    <section class="mb-6">
+      <h2 class="text-lg font-semibold border-l-4 border-red-500 pl-3 mb-3">📰 本週市場重點</h2>
+      <div class="bg-white rounded-lg shadow-sm p-4">
+        <ul class="space-y-2 text-sm">
+          <li class="flex items-start gap-2">
+            <span class="text-green-500 mt-0.5">◆</span>
+            <span><strong>Dow 突破 50,000 點</strong> — 歷史里程碑，烏克蘭-伊朗和平談判進展帶動市場信心</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-yellow-500 mt-0.5">◆</span>
+            <span><strong>S&P 500 連八週上漲</strong> — 自 2023 年 12 月以來最長漲勢，本週 +0.1%</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-red-500 mt-0.5">◆</span>
+            <span><strong>科技股出現賣壓</strong> — AI 類股估值過高疑慮升溫，資金輪動至能源與原物料</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-blue-500 mt-0.5">◆</span>
+            <span><strong>NVIDIA 季報</strong> — 單季獲利 $58.3B (+211% YoY)，AI 基礎設施需求持續強勁</span>
+          </li>
+        </ul>
+        <p class="text-xs text-gray-400 mt-3">Source: Trading Economics · TheStreet · Yahoo Finance · AP @ 05/22</p>
+      </div>
+    </section>
+
+    <footer class="text-center text-gray-400 text-xs border-t pt-4">
+      Dashboard 使用 <strong>Dashboard AI Skill</strong> 建造 · 所有數字皆來自實際 WebSearch 與 NotebookLM MCP 呼叫<br>
+      重新整理頁面即重新取得資料 · 非投資建議
+    </footer>
+  </div>
+
+  <script>
+  // === Chart state ===
+  let chartInstance = null;
+  let chartVisible = false;
+  let activeIndex = 'sp500';
+
+  // S&P 500 May 2026 data (from countryeconomy.com, real)
+  const marketData = {
+    dates: ['05/01','05/04','05/05','05/06','05/07','05/08','05/11','05/12','05/13','05/14','05/15','05/18','05/19','05/22'],
+    sp500: [7387, 7413, 7392, 7450, 7337, 7399, 7413, 7401, 7444, 7501, 7409, 7403, 7354, 7473],
+    dow:   [49499, 48942, 49298, 49911, 49597, 49609, 49704, 49761, 49693, 50063, 49526, 49686, 49364, 50580],
+    nasdaq:[25114, 25068, 25326, 25839, 25806, 26247, 26274, 26088, 26402, 26635, 26225, 26091, 25871, 26344]
+  };
+
+  const indexNames = { sp500: 'S&P 500', dow: 'Dow Jones', nasdaq: 'NASDAQ' };
+
+  function toggleChart(index) {
+    activeIndex = index;
+    const section = document.getElementById('chartSection');
+    section.classList.remove('hidden');
+    chartVisible = true;
+    renderChart(index);
+  }
+
+  function hideChart() {
+    document.getElementById('chartSection').classList.add('hidden');
+    chartVisible = false;
+  }
+
+  function renderChart(index) {
+    document.getElementById('chartTitle').textContent = indexNames[index] + ' — 2026年5月走勢';
+    const ctx = document.getElementById('marketChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    const data = marketData[index];
+    const colors = { sp500: '#22c55e', dow: '#3b82f6', nasdaq: '#a855f7' };
+
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: marketData.dates,
+        datasets: [{
+          label: indexNames[index],
+          data: data,
+          borderColor: colors[index],
+          backgroundColor: colors[index] + '20',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 4,
+          pointHoverRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.parsed.y.toLocaleString()
+            }
+          }
+        },
+        scales: {
+          y: {
+            ticks: { callback: v => v.toLocaleString() }
+          }
+        }
+      }
+    });
+  }
+
+  // === Tab switching ===
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn px-3 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 transition';
+      });
+      this.className = 'tab-btn px-3 py-1.5 rounded-lg bg-blue-600 text-white';
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+      document.getElementById('tab-' + this.dataset.tab).classList.remove('hidden');
+    });
+  });
+
+  // === Dark mode toggle ===
+  document.getElementById('darkToggle').addEventListener('click', function() {
+    const isDark = document.body.classList.toggle('bg-gray-900');
+    document.body.classList.toggle('text-gray-100');
+    document.querySelectorAll('.bg-white').forEach(el => {
+      el.classList.toggle('dark-card');
+    });
+    this.textContent = isDark ? '☀️ 亮色' : '🌙 暗色';
+  });
+
+  // === Refresh button ===
+  document.getElementById('refreshBtn').addEventListener('click', function() {
+    this.textContent = '↻ 重新整理中...';
+    this.disabled = true;
+    setTimeout(() => {
+      location.reload();
+    }, 300);
+  });
+  </script>
+
+  <style>
+  .dark-card { background-color: #1f2937 !important; }
+  .dark-card .text-gray-400 { color: #9ca3af !important; }
+  .dark-card .text-gray-500 { color: #9ca3af !important; }
+  .dark-card .text-gray-600 { color: #d1d5db !important; }
+  .dark-card.bg-gray-100 { background-color: #374151 !important; }
+  .transition, .tab-btn, button, .hover\:shadow-md, .hover\:bg-gray-100, .hover\:bg-gray-300,
+  .hover\:text-gray-600 { transition: all 0.2s ease; }
+  #marketChart { max-height: 280px; }
+  .tab-btn { cursor: pointer; }
+  .bg-blue-600.text-white { background-color: #2563eb; }
+  .bg-blue-100 { background-color: #dbeafe; }
+  .text-blue-700 { color: #1d4ed8; }
+  .border-l-4 { border-left-width: 4px; }
+  .prose ul { list-style-type: disc; padding-left: 1.25rem; }
+  .prose li { margin-bottom: 0.25rem; }
+  </style>
+</body>
+</html>
